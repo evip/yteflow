@@ -7,7 +7,16 @@ from src.data.isic_dataset import (
     create_patient_level_splits,
     select_generative_subset,
 )
-from src.data.latent_cache import VAELatentCodec, encode_and_cache_latents
+
+
+def __getattr__(name: str):
+    # Lazy import avoids runpy RuntimeWarning when running `python -m src.data.latent_cache`
+    if name in ("VAELatentCodec", "encode_and_cache_latents"):
+        from src.data import latent_cache
+
+        return getattr(latent_cache, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 __all__ = [
     "ISIC2024Dataset",
