@@ -1,6 +1,8 @@
 # Sparsely Supervised Flow Matching (SSFM) on ISIC 2024 (`yteflow`)
 
-Mã nguồn nghiên cứu **Sparsely Supervised Flow Matching (SSFM)** sinh ảnh tổn thương da bệnh hiếm từ bộ dữ liệu **ISIC 2024**, tối ưu cho quy trình **GitHub (Code) + Google Drive (`yteflow`) + Google Colab Pro (GPU L4/A100)**.
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/evip/yteflow/blob/masster/notebooks/colab_runner.ipynb)
+
+Mã nguồn nghiên cứu **Sparsely Supervised Flow Matching (SSFM)** sinh ảnh tổn thương da bệnh hiếm từ bộ dữ liệu **ISIC 2024**, tối ưu cho quy trình **GitHub (Code) + Google Drive (`yteflow`) + Google Colab Pro (GPU L4/A100)**. Bản thảo bài báo nằm tại [`paper/manuscript_v01.md`](paper/manuscript_v01.md).
 
 ## Kiến trúc Lưu trữ (Code vs. Data)
 
