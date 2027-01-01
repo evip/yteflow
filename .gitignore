@@ -38,17 +38,17 @@ htmlcov/
 *.ipynb_checkpoints
 
 # Data, datasets, caches, checkpoints, and outputs (NEVER commit to GitHub!)
-data/
-raw/
-splits/
-cache/
-tmp/
-checkpoints/
-samples/
-generated/
-outputs/
-logs/
-keys/
+/data/
+/raw/
+/splits/
+/cache/
+/tmp/
+/checkpoints/
+/samples/
+/generated/
+/outputs/
+/logs/
+/keys/
 
 # Binary weights, tensors, archives, and medical images
 *.pt
