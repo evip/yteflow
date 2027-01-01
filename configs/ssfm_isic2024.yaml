@@ -1,0 +1,124 @@
+# =============================================================================
+# Sparsely Supervised Flow Matching (SSFM) on ISIC 2024
+# All raw data, temporary files, caches, checkpoints, and outputs live on
+# Google Drive under /content/drive/MyDrive/yteflow/ (never ephemeral /content).
+# =============================================================================
+
+experiment:
+  name: "ssfm_eta085_dit_small"
+  seed: 42
+  device: "cuda"               # Prefer GPU on Colab Pro (L4 24GB / A100 40GB)
+  require_gpu: false           # Set true in Colab runs to fail fast if GPU runtime is off
+
+paths:
+  drive_root: "/content/drive/MyDrive/yteflow"
+  raw_dir: "/content/drive/MyDrive/yteflow/raw"
+  splits_dir: "/content/drive/MyDrive/yteflow/splits"
+  cache_dir: "/content/drive/MyDrive/yteflow/cache"
+  tmp_dir: "/content/drive/MyDrive/yteflow/tmp"
+  checkpoints_dir: "/content/drive/MyDrive/yteflow/checkpoints"
+  samples_dir: "/content/drive/MyDrive/yteflow/samples"
+  generated_dir: "/content/drive/MyDrive/yteflow/generated"
+  outputs_dir: "/content/drive/MyDrive/yteflow/outputs"
+  logs_dir: "/content/drive/MyDrive/yteflow/logs"
+  kaggle_key_candidates:
+    - "/content/drive/MyDrive/yteflow/keys/kaggle.json"
+    - "/content/drive/MyDrive/keys/kaggle.json"
+
+data:
+  competition: "isic-2024-challenge"
+  hdf5_filename: "train-image.hdf5"
+  metadata_filename: "train-metadata.csv"
+  splits_filename: "patient_splits.csv"
+  image_size: 256
+  n_splits: 5
+  val_fold: 0
+  test_fold: 1
+  # Generative training subset options: "balanced", "malignant_only", "all"
+  generative_subset: "balanced"
+  neg_to_pos_ratio: 4          # Keep 4x benign per malignant sample for balanced generative training
+  num_workers: 2
+  pin_memory: true
+
+vae:
+  model_id: "stabilityai/sd-vae-ft-ema"
+  latent_channels: 4
+  latent_size: 32              # 256 / 8 = 32
+  scaling_factor: 0.18215
+  batch_size: 64
+  cache_filename: "isic2024_latents_train.pt"
+  val_cache_filename: "isic2024_latents_val.pt"
+
+model:
+  name: "DiT-Small"
+  input_size: 32               # Spatial size of latent (32x32) or image
+  patch_size: 2                # 16x16 = 256 tokens
+  in_channels: 4               # 4 for SD VAE latents, 3 for pixel space
+  hidden_size: 384
+  depth: 12
+  num_heads: 6
+  mlp_ratio: 4.0
+  num_classes: 2               # 0: benign, 1: malignant
+  class_dropout_prob: 0.1      # 10% Classifier-Free Guidance label dropout
+
+ssfm:
+  # Ablation grid: [0.0, 0.5, 0.85, 0.95, 0.98] (0.0 = Vanilla Flow Matching baseline)
+  mask_ratio: 0.85
+  ablation_mask_ratios: [0.0, 0.5, 0.85, 0.95, 0.98]
+  mask_mode: "spatial"         # "spatial": shared mask M_eta over (H, W); "element": per (C, H, W)
+  stratified_time: true
+  eps: 1.0e-6
+
+train:
+  epochs: 200
+  batch_size: 64
+  lr: 1.0e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  grad_clip: 1.0
+  amp_dtype: "bfloat16"        # Automatically falls back to float16 if GPU lacks bf16
+  ema_decay: 0.999
+  save_every_epochs: 10
+  sample_every_epochs: 20
+  sample_grid_size: 16         # 4x4 visual grid saved to Google Drive
+  sample_nfe: 20
+  sample_cfg_scale: 2.0
+  log_every_steps: 20
+
+debug:
+  max_samples: 100
+  epochs: 2
+  batch_size: 16
+  save_every_epochs: 1
+  sample_every_epochs: 2
+  sample_nfe: 4
+
+sampling:
+  solver: "rk4"                # "euler", "midpoint", or "rk4"
+  nfe_list: [10, 20, 50]
+  default_nfe: 20
+  cfg_scale: 2.0
+  batch_size: 32
+  num_samples_per_class: 250
+  target_class: 1              # 1 = malignant (rare skin lesion)
+
+evaluation:
+  fid_enabled: true
+  memorization:
+    backbone: "vit_small_patch14_dinov2.lvd142m"
+    image_size: 224
+    batch_size: 64
+    nndr_thresholds: [0.5, 0.6]
+    distance_metric: "cosine"  # "cosine" or "euclidean"
+  clinical:
+    backbone: "convnext_tiny"  # "convnext_tiny" or "efficientnet_b0"
+    pretrained: true
+    image_size: 224
+    epochs: 10
+    batch_size: 32
+    lr: 1.0e-4
+    weight_decay: 1.0e-2
+    pauc_min_tpr: 0.80         # Official ISIC 2024 metric: pAUC above 80% TPR
+    max_neg_train: 4000        # Balanced subsampling cap for fast Colab clinical eval
+    synthetic_malignant_samples: 400
+    eval_split: "test"
