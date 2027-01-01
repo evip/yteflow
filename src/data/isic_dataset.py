@@ -241,7 +241,7 @@ class ISIC2024Dataset(Dataset):
     def _get_h5(self) -> h5py.File:
         if self._h5_handle is None:
             assert self.hdf5_path is not None
-            self._h5_handle = h5py.File(self.hdf5_path, "r")
+            self._h5_handle = h5py.File(self.hdf5_path, "r", locking=False)
         return self._h5_handle
 
     def close(self) -> None:

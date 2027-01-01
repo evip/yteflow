@@ -154,6 +154,8 @@ def setup_drive_workspace(
         os.environ["DIFFUSERS_CACHE"] = str(resolved["hf_cache_dir"] / "diffusers")
         os.environ["TORCH_HOME"] = str(resolved["torch_cache_dir"])
         os.environ["TIMM_CACHE_DIR"] = str(resolved["timm_cache_dir"])
+        # Google Drive FUSE on Colab frequently fails POSIX flock on HDF5 files
+        os.environ.setdefault("HDF5_USE_FILE_LOCKING", "FALSE")
 
     return resolved
 

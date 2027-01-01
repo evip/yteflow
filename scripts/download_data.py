@@ -49,7 +49,11 @@ def load_kaggle_credentials(
     kaggle_json_override: Optional[str],
     candidate_paths: List[str],
 ) -> Dict[str, str]:
-    """Load Kaggle username & key from Drive kaggle.json or environment."""
+    """Load Kaggle credentials from Drive kaggle.json or environment (legacy key or API token)."""
+    if os.environ.get("KAGGLE_API_TOKEN"):
+        logger.info("Using KAGGLE_API_TOKEN from environment variables.")
+        return {"KAGGLE_API_TOKEN": os.environ["KAGGLE_API_TOKEN"]}
+
     if os.environ.get("KAGGLE_USERNAME") and os.environ.get("KAGGLE_KEY"):
         logger.info("Using Kaggle credentials from environment variables.")
         return {
@@ -75,8 +79,12 @@ def load_kaggle_credentials(
     with key_path.open("r", encoding="utf-8") as f:
         creds = json.load(f)
 
+    if "token" in creds:
+        return {"KAGGLE_API_TOKEN": str(creds["token"])}
     if "username" not in creds or "key" not in creds:
-        raise ValueError(f"Invalid kaggle.json format in {key_path}: expected 'username' and 'key'.")
+        raise ValueError(
+            f"Invalid kaggle.json format in {key_path}: expected 'username'+'key' or 'token'."
+        )
 
     return {
         "KAGGLE_USERNAME": str(creds["username"]),
@@ -134,7 +142,14 @@ def download_competition_file(
         cmd.append("--force")
 
     logger.info("Running Kaggle CLI: %s", " ".join(cmd))
-    subprocess.run(cmd, env=env, check=True)
+    try:
+        subprocess.run(cmd, env=env, check=True)
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"Kaggle download failed for '{filename}' (exit {exc.returncode}). "
+            f"If you see HTTP 403 Forbidden, open https://www.kaggle.com/competitions/{competition}/rules "
+            "while signed into your Kaggle account and click 'I Understand and Accept', then re-run."
+        ) from exc
 
     zip_candidate = tmp_kaggle_dir / f"{filename}.zip"
     plain_candidate = tmp_kaggle_dir / filename
@@ -178,7 +193,7 @@ def verify_isic_raw_files(raw_dir: Path, hdf5_filename: str, metadata_filename: 
         if col not in df.columns:
             raise ValueError(f"Metadata CSV {meta_path} missing required column '{col}'.")
 
-    with h5py.File(hdf5_path, "r") as hf:
+    with h5py.File(hdf5_path, "r", locking=False) as hf:
         num_h5_keys = len(hf.keys())
 
     stats = {
